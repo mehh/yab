@@ -113,17 +113,19 @@ public enum MailSlots {
     /// A zone as people write it after a time: its English abbreviation
     /// where a country of English has one ("EST", "CET", "BST", "IST",
     /// "AEST"), else its offset ("GMT+3"); for the moment given, so a
-    /// change of time says the other.
+    /// change of time says the other. The offset is written here, not taken
+    /// from ICU, whose zero offset differs by release ("GMT", "GMT+0", "UTC").
     public static func said(_ zone: TimeZone, at date: Date) -> String {
-        var offset = ""
         for locale in ["en_US", "en_GB", "en_AU", "en_IN"] {
             let format = MailICS.format("zzz", zone)
             format.locale = Locale(identifier: locale)
             let name = format.string(from: date)
-            if offset.isEmpty { offset = name }
-            if !name.hasPrefix("GMT+"), !name.hasPrefix("GMT-"), !name.hasPrefix("UTC") || name == "UTC" { return name }
+            if !name.isEmpty, !name.hasPrefix("GMT"), !name.hasPrefix("UTC") { return name }
         }
-        return offset
+        let seconds = zone.secondsFromGMT(for: date)
+        if seconds == 0 { return zone.identifier.hasSuffix("UTC") ? "UTC" : "GMT" }
+        let minutes = abs(seconds) / 60
+        return "GMT" + (seconds < 0 ? "-" : "+") + "\(minutes / 60)" + (minutes % 60 == 0 ? "" : String(format: ":%02d", minutes % 60))
     }
 
     /// Slots that touch said as one.
